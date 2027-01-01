@@ -12,6 +12,10 @@ and desktop responsiveness.
 
 GPU and Hybrid are experimental.
 
+Bitcoin prefix searches can also use `--opencl`, a separate and much faster GPU
+search that needs the `opencl` feature. It is not part of `--backend`, and Auto
+never selects it. See [OpenCL Bitcoin search](opencl-search.md).
+
 ## CLI and library defaults differ
 
 The command-line program defaults to **Hybrid**. Without the `gpu` Cargo
