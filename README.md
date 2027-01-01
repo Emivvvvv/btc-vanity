@@ -78,12 +78,12 @@ Bitcoin and prefix matching are the defaults:
 btc-vanity emiv
 ```
 
-Fast Bitcoin prefix search on an OpenCL GPU (about 1.5 billion keys/s on a
-Radeon 8060S integrated GPU; see the [OpenCL guide](docs/src/opencl-search.md)):
+Fast Bitcoin prefix search on an OpenCL GPU (see the
+[OpenCL guide](docs/src/opencl-search.md)):
 
 ```bash
 cargo install btc-vanity --features opencl
-btc-vanity --opencl -c -o wallet.txt 1Emiv
+btc-vanity --opencl -c -o wallet.txt Emiv
 ```
 
 Select another chain or match mode:

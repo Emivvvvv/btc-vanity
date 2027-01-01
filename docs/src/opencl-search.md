@@ -2,15 +2,17 @@
 
 The `opencl` feature adds a dedicated Bitcoin prefix search for OpenCL GPUs.
 It is separate from the wgpu backend and trades generality for throughput:
-Bitcoin only, prefix matching only, but on the order of a billion keys per
-second on a modern integrated or discrete GPU.
+Bitcoin only, prefix matching only, but far faster than the other backends.
+Measured speeds are under [Tuning](#tuning).
 
 ```bash
 cargo install btc-vanity --features opencl
-btc-vanity --opencl -c -o wallet.txt 1Emiv
+btc-vanity --opencl -c -o wallet.txt Emiv
 ```
 
-A missing leading `1` is added, so `--opencl emiv` searches for `1emiv`.
+As in the other backends, the leading `1` is added for you, so `--opencl emiv`
+searches for `1emiv`. Pattern length limits also apply; see
+[Matching](matching.md).
 Case-insensitive searches (the default) cover every base58-valid casing of the
 pattern in a single pass at no extra cost per key.
 
@@ -56,7 +58,9 @@ under a second so the desktop stays responsive and the OS GPU watchdog never
 fires. The scratch buffer needs `(group+1) * 32 * items` bytes.
 
 `cargo bench --features opencl --bench opencl_btc` prints throughput for a
-few configurations. On an AMD Radeon 8060S (gfx1151, Ryzen AI MAX+ 395):
+few configurations. Results depend on the GPU and driver.
+
+AMD Radeon 8060S (gfx1151, Ryzen AI MAX+ 395):
 
 | items | group | Mkeys/s |
 | ---: | ---: | ---: |
@@ -65,10 +69,20 @@ few configurations. On an AMD Radeon 8060S (gfx1151, Ryzen AI MAX+ 395):
 | 65536 | 256 | 1583 |
 | 65536 | 128 | 1521 |
 
+Apple M1 Pro (14-core GPU, macOS 15.7.4, on battery):
+
+| items | group | Mkeys/s |
+| ---: | ---: | ---: |
+| 16384 | 256 | 250 |
+| 32768 | 256 | 277 |
+| 65536 | 256 | 297 |
+| 65536 | 128 | 281 |
+
 ## Limits
 
 - Bitcoin mainnet P2PKH with compressed keys only.
-- Prefix mode only, and the prefix may not start with `11`.
+- Prefix mode only, and the pattern may not start with `1`. `--opencl` with
+  another chain or match mode is an error.
 - Needs an OpenCL runtime with a GPU device. The library loads it at run time,
   so the build itself does not need OpenCL headers or import libraries.
 - As with the wgpu backend, key material passes through the local GPU driver.

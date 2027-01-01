@@ -22,9 +22,12 @@ use std::time::Instant;
 #[cfg(feature = "opencl")]
 fn opencl_bitcoin(pattern: &str, flags: &VanityFlags) -> Result<BitcoinKeyPair, String> {
     use btc_vanity::opencl_btc::{search_btc_prefix, OclConfig};
+    use btc_vanity::vanity_addr_generator::chain::VanityChain;
     if flags.vanity_mode.unwrap_or(VanityMode::Prefix) != VanityMode::Prefix {
         return Err("--opencl supports prefix matching only".into());
     }
+    BitcoinKeyPair::validate_input(pattern, !flags.disable_fast_mode, flags.is_case_sensitive)
+        .map_err(|e| e.to_string())?;
     let defaults = OclConfig::default();
     let cfg = OclConfig {
         items: flags.ocl_items.unwrap_or(defaults.items),
@@ -53,8 +56,13 @@ fn generate_vanity_address(pattern: &str, vanity_flags: &VanityFlags) -> Result<
         gpu_usage_limit: vanity_flags.gpu_usage_limit,
     };
 
+    let chain = vanity_flags.chain.unwrap_or(Chain::Bitcoin);
+    if vanity_flags.opencl && chain != Chain::Bitcoin {
+        return Err("--opencl supports Bitcoin only\n\n".into());
+    }
+
     // "Inline" everything in each arm so we get a single `Result<String, String>`
-    let out = match vanity_flags.chain.unwrap_or(Chain::Bitcoin) {
+    let out = match chain {
         Chain::Bitcoin => {
             // 1) Generate the Bitcoin vanity
             let result: Result<BitcoinKeyPair, String> = if vanity_flags.opencl {
@@ -187,14 +195,17 @@ fn handle_item(pattern: &str, flags: &VanityFlags) -> bool {
     // 2) Print the "initial search message"
     // If chain is None, default to Bitcoin, or handle differently:
     let chain = flags.chain.unwrap_or(Chain::Bitcoin);
+    let engine = if flags.opencl {
+        "with OpenCL".to_string()
+    } else {
+        format!(
+            "with {} threads on the '{}' backend",
+            flags.threads,
+            flags.backend.unwrap_or_default()
+        )
+    };
     println!(
-        "Searching key pair for {:?} chain where the address {}: '{}' {} with {} threads on the '{}' backend.\n",
-        chain,
-        vanity_mode_str,
-        pattern,
-        case_str,
-        flags.threads,
-        flags.backend.unwrap_or_default()
+        "Searching key pair for {chain:?} chain where the address {vanity_mode_str}: '{pattern}' {case_str} {engine}.\n"
     );
 
     // 3) Build "buffer1"

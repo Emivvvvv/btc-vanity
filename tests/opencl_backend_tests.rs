@@ -1,6 +1,15 @@
+use std::sync::{Mutex, MutexGuard};
+
 use btc_vanity::opencl_btc::{
     benchmark_btc_prefix, opencl_device_available, search_btc_prefix, OclConfig,
 };
+
+/// Makes the tests take turns with the device. Some drivers are not safe to
+/// initialise from several threads at once, and searches never do that.
+fn device_guard() -> MutexGuard<'static, ()> {
+    static LOCK: Mutex<()> = Mutex::new(());
+    LOCK.lock().unwrap_or_else(|error| error.into_inner())
+}
 
 fn small_config() -> OclConfig {
     OclConfig {
@@ -12,15 +21,17 @@ fn small_config() -> OclConfig {
 
 #[test]
 fn opencl_hits_all_verify_on_cpu() {
+    let _guard = device_guard();
     if !opencl_device_available() {
         eprintln!("skipped: no OpenCL GPU device");
         return;
     }
-    // A two-character prefix yields hundreds of hits per dispatch, each
+    // A two-character prefix yields dozens of hits per dispatch, each
     // re-derived on the CPU from the reconstructed private key.
-    let stats = benchmark_btc_prefix("1ab", true, small_config(), 4).expect("benchmark runs");
+    let stats = benchmark_btc_prefix("ab", true, small_config(), 20).expect("benchmark runs");
     assert_eq!(stats.hash_mismatches, 0);
     assert!(stats.verified_hits > 0);
+    // About 800 hits are expected, so chance alone stays well within 20%.
     let ratio = stats.verified_hits as f64 / stats.expected_hits;
     assert!(
         (0.8..1.2).contains(&ratio),
@@ -32,6 +43,7 @@ fn opencl_hits_all_verify_on_cpu() {
 
 #[test]
 fn opencl_case_insensitive_hits_verify() {
+    let _guard = device_guard();
     if !opencl_device_available() {
         return;
     }
@@ -42,10 +54,11 @@ fn opencl_case_insensitive_hits_verify() {
 
 #[test]
 fn opencl_search_returns_matching_wallet() {
+    let _guard = device_guard();
     if !opencl_device_available() {
         return;
     }
-    let pair = search_btc_prefix("1Ab", true, small_config()).expect("search finds a match");
+    let pair = search_btc_prefix("Ab", true, small_config()).expect("search finds a match");
     assert!(pair.get_comp_address().starts_with("1Ab"));
     let secp = bitcoin::secp256k1::Secp256k1::new();
     let derived = bitcoin::PublicKey::from_private_key(&secp, pair.get_private_key());
@@ -54,7 +67,9 @@ fn opencl_search_returns_matching_wallet() {
 
 #[test]
 fn opencl_rejects_unsupported_patterns() {
+    let _guard = device_guard();
     let cfg = small_config();
-    assert!(search_btc_prefix("11abc", true, cfg).is_err());
-    assert!(search_btc_prefix("1abc0", true, cfg).is_err());
+    for pattern in ["1abc", "abc0", "", "abcdefghijkmnopqrstuvwxyzA"] {
+        assert!(search_btc_prefix(pattern, true, cfg).is_err(), "{pattern}");
+    }
 }

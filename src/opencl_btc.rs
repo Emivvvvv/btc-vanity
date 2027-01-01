@@ -23,7 +23,9 @@ use opencl3::memory::{Buffer, CL_MEM_READ_ONLY, CL_MEM_READ_WRITE};
 use opencl3::program::Program;
 use opencl3::types::{cl_uint, cl_ulong, CL_BLOCKING};
 
+use crate::error::VanityError;
 use crate::keys_and_address::BitcoinKeyPair;
+use crate::vanity_addr_generator::chain::BASE58_MAX;
 
 const KERNEL_SRC: &str = include_str!("opencl/btc_vanity.cl");
 const BASE58: &[u8] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -73,23 +75,24 @@ fn base58_value(s: &[u8]) -> Option<BigUint> {
     Some(v)
 }
 
-/// Normalises the pattern to a full address prefix and expands case variants.
+/// Adds the address's fixed leading '1' and expands case variants.
 fn pattern_variants(pattern: &str, case_sensitive: bool) -> Result<Vec<String>, String> {
-    let full = if pattern.starts_with('1') {
-        pattern.to_string()
-    } else {
-        format!("1{pattern}")
-    };
-    let rest = &full[1..];
-    if rest.is_empty() {
-        return Err("pattern must contain at least one character after the leading '1'".into());
+    if pattern.is_empty() {
+        return Err("pattern must contain at least one character".into());
     }
-    if rest.starts_with('1') {
-        return Err("the OpenCL backend does not support patterns starting with '11'".into());
+    if pattern.len() > BASE58_MAX {
+        return Err(VanityError::RequestTooLong.to_string());
+    }
+    if pattern.starts_with('1') {
+        return Err(
+            "the OpenCL backend does not support patterns starting with '1'; \
+             the address's own leading '1' is added automatically"
+                .into(),
+        );
     }
 
     let mut variants = vec![String::from("1")];
-    for c in rest.chars() {
+    for c in pattern.chars() {
         let mut options: Vec<char> = if case_sensitive {
             vec![c]
         } else {
@@ -217,7 +220,8 @@ enum Outcome {
 }
 
 /// Searches for a compressed P2PKH address starting with `pattern` on an
-/// OpenCL GPU. A missing leading '1' is added. Prints progress to stderr.
+/// OpenCL GPU. As in the other backends, the address's leading '1' is not part
+/// of `pattern`: `Emiv` searches for `1Emiv`. Prints progress to stderr.
 pub fn search_btc_prefix(
     pattern: &str,
     case_sensitive: bool,
@@ -510,11 +514,11 @@ mod tests {
     #[test]
     fn ranges_cover_known_address() {
         // 1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH is the address of private key 1.
-        let ranges = prefix_ranges(&pattern_variants("1BgGZ", true).unwrap());
+        let ranges = prefix_ranges(&pattern_variants("BgGZ", true).unwrap());
         let decoded = bitcoin::base58::decode_check("1BgGZ9tcN4rm9KBzDn7KprQz87SZ26SAMH").unwrap();
         let top = u64::from_be_bytes(decoded[1..9].try_into().unwrap());
         assert!(ranges.iter().any(|(lo, hi)| *lo <= top && top <= *hi));
-        let other = prefix_ranges(&pattern_variants("1Bgh", true).unwrap());
+        let other = prefix_ranges(&pattern_variants("Bgh", true).unwrap());
         assert!(!other.iter().any(|(lo, hi)| *lo <= top && top <= *hi));
     }
 

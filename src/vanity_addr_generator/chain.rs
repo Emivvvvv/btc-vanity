@@ -30,7 +30,7 @@ std::thread_local! {
 
 /// Maximum length constraints for fast mode and general input.
 const BASE58_FAST_MODE_MAX: usize = 5;
-const BASE58_MAX: usize = 25;
+pub(crate) const BASE58_MAX: usize = 25;
 #[cfg(feature = "ethereum")]
 const BASE16_FAST_MODE_MAX: usize = 16;
 #[cfg(feature = "ethereum")]

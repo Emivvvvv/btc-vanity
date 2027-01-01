@@ -160,6 +160,42 @@ fn test_cli_generation_error_returns_failure_status() {
 }
 
 #[test]
+fn test_cli_opencl_rejects_other_chains() {
+    for chain in ["--eth", "--sol"] {
+        let result = Command::new("./target/debug/btc-vanity")
+            .args(["--opencl", chain, "ab"])
+            .output()
+            .expect("Failed to execute CLI command");
+
+        assert!(!result.status.success());
+        assert!(String::from_utf8_lossy(&result.stdout).contains("with OpenCL."));
+        assert!(
+            String::from_utf8_lossy(&result.stderr).contains("--opencl supports Bitcoin only"),
+            "{chain} was not rejected"
+        );
+    }
+}
+
+#[cfg(feature = "opencl")]
+#[test]
+fn test_cli_opencl_applies_pattern_length_limits() {
+    for (args, expected) in [
+        (vec!["abcdef"], "Fast mode enabled"),
+        (vec!["-d", "abcdefghijkmnopqrstuvwxyzA"], "Request too long"),
+    ] {
+        let result = Command::new("./target/debug/btc-vanity")
+            .args(["--opencl", "-c"])
+            .args(args)
+            .output()
+            .expect("Failed to execute CLI command");
+
+        assert!(!result.status.success());
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(stderr.contains(expected), "{stderr}");
+    }
+}
+
+#[test]
 fn test_cli_with_input_file_tempfile() {
     // Create a temporary input file
     let mut temp_file = NamedTempFile::new().expect("Failed to create temporary file");

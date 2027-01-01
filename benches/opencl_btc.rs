@@ -13,7 +13,7 @@ fn main() {
         return;
     }
     // Warm the driver and compiler cache.
-    let _ = benchmark_btc_prefix("1zzzzzzzzz", true, OclConfig::default(), 2);
+    let _ = benchmark_btc_prefix("zzzzzzzzz", true, OclConfig::default(), 2);
 
     println!(
         "{:>9} {:>6} {:>14} {:>9}",
@@ -25,7 +25,7 @@ fn main() {
             group,
             ..OclConfig::default()
         };
-        let stats = benchmark_btc_prefix("1zzzzzzzzz", true, cfg, 40).expect("benchmark runs");
+        let stats = benchmark_btc_prefix("zzzzzzzzz", true, cfg, 40).expect("benchmark runs");
         println!(
             "{:>9} {:>6} {:>14} {:>9.1}",
             items,
